@@ -79,8 +79,9 @@ the permission prompt.
 Checking runs automatically as you type (debounced), when a file is opened, and
 when you switch tabs.
 
-**Right-click a misspelled word** for up to six corrections plus *Add to
-dictionary*.
+**Right-click a misspelled word** for up to three corrections plus *Add to
+dictionary*. For the full list of suggestions, use `Spell Check: Correct Word
+at Cursor` below, which lets you type any spelling you like.
 
 Command palette:
 
