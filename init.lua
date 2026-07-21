@@ -16,9 +16,10 @@ local settings = require("ttt.settings")
 
 local SOURCE = "spell"
 local DEFAULT_DEBOUNCE = 500
--- aspell happily returns 60+ suggestions for a short word; only the best few
--- are useful in a context menu.
-local MAX_MENU_SUGGESTIONS = 6
+-- aspell happily returns 60+ suggestions for a short word. Plugin items are
+-- appended below the ~21-item editor menu, so every extra correction pushes
+-- the useful ones further out of reach; three is enough to be worth reading.
+local MAX_MENU_SUGGESTIONS = 3
 local MAX_MESSAGE_SUGGESTIONS = 3
 
 -- editor.language() returns the chroma lexer name. Map the prose ones to an
