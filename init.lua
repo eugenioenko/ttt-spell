@@ -23,11 +23,9 @@ local MAX_MESSAGE_SUGGESTIONS = 3
 
 -- editor.language() returns the chroma lexer name. Map the prose ones to an
 -- aspell filter mode so markup, code spans and URLs are not flagged. Languages
--- absent from this table are code and are skipped entirely. An empty string
--- means "no lexer matched" (COMMIT_EDITMSG, README, plain files) and is
--- checked with aspell's default filter, which already skips URLs.
+-- absent from this table are code, or not prose, and are skipped. An empty
+-- mode means aspell's default filter, which already skips URLs.
 local PROSE_MODES = {
-  [""] = "",
   ["plaintext"] = "",
   ["reStructuredText"] = "",
   ["Org Mode"] = "",
@@ -35,6 +33,21 @@ local PROSE_MODES = {
   ["HTML"] = "html",
   ["XML"] = "sgml",
   ["TeX"] = "tex",
+}
+
+-- Files no lexer matches are identified by name instead. Matching every
+-- lexer-less file would drag in .log, .lock, .pem and friends, where a check
+-- produces nothing but noise, so this is an allowlist rather than a fallback.
+local PROSE_FILENAMES = {
+  ["COMMIT_EDITMSG"] = true,
+  ["MERGE_MSG"] = true,
+  ["TAG_EDITMSG"] = true,
+  ["NOTES_EDITMSG"] = true,
+  ["README"] = true,
+  ["CHANGELOG"] = true,
+  ["CONTRIBUTING"] = true,
+  ["TODO"] = true,
+  ["AUTHORS"] = true,
 }
 
 -- Settings are read on demand rather than cached at load time: the settings
@@ -55,6 +68,60 @@ end
 
 local function get_lang()
   return settings.get("spell.lang") or ""
+end
+
+local function basename(path)
+  return path:match("[^/\\]+$") or path
+end
+
+-- Match a base name against an allowlist entry. Entries are literal names
+-- ("COMMIT_EDITMSG") or globs ("*.adoc"); a glob is the only way to opt in a
+-- whole extension, since files reaching here have no language to key on.
+local function name_matches(pattern, name)
+  if pattern == name then
+    return true
+  end
+  if not pattern:find("*", 1, true) then
+    return false
+  end
+  local escaped = pattern:gsub("[%^%$%(%)%%%.%[%]%+%-%?]", "%%%0"):gsub("%*", ".*")
+  return name:match("^" .. escaped .. "$") ~= nil
+end
+
+-- Decide whether a file is prose, and with which aspell filter mode. Returns
+-- nil to skip the file. `spell.filetypes` overrides the language table -- a
+-- string sets the mode, `false` disables a language -- and `spell.filenames`
+-- replaces the lexer-less allowlist outright.
+local function mode_for(path, language)
+  local overrides = settings.get("spell.filetypes")
+  if type(overrides) == "table" then
+    local v = overrides[language]
+    if v == false then
+      return nil
+    end
+    if type(v) == "string" then
+      return v
+    end
+  end
+
+  if language ~= "" then
+    return PROSE_MODES[language]
+  end
+
+  local name = basename(path)
+  local allowed = settings.get("spell.filenames")
+  if type(allowed) == "table" then
+    for _, n in ipairs(allowed) do
+      if name_matches(n, name) then
+        return ""
+      end
+    end
+    return nil
+  end
+  if PROSE_FILENAMES[name] then
+    return ""
+  end
+  return nil
 end
 
 local function get_debounce()
@@ -258,9 +325,9 @@ local function check_now()
   if path == nil or path == "" then
     return
   end
-  local mode = PROSE_MODES[editor.language() or ""]
+  local mode = mode_for(path, editor.language() or "")
   if mode == nil then
-    -- Code file: drop anything left over from a prose file in this tab.
+    -- Not prose: drop anything left over from a prose file in this tab.
     clear(path)
     return
   end

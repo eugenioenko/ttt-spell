@@ -120,6 +120,35 @@ printf 'package main\n\n// a smiple typo\nfunc main() {}\n' >"$work/code.go"
 run "code" "$work/code.go" 'wait 1800'
 check "skips code files" "spell == []"
 
+# --- lexer-less files are matched by name, not blanket-accepted --------------
+printf 'a smiple commit mesage\n' >"$work/COMMIT_EDITMSG"
+run "commit-msg" "$work/COMMIT_EDITMSG" 'wait 1800'
+check "checks COMMIT_EDITMSG" "len(spell) == 2"
+
+# A .log has no lexer either, but checking it is pure noise.
+printf 'a smiple log line with teh typo\n' >"$work/app.log"
+run "log" "$work/app.log" 'wait 1800'
+check "skips .log files" "spell == []"
+
+printf -- '-----BEGIN CERTIFICATE-----\nMIIBkTCB+wIJAKZq smiple Zm9vYmFy\n' >"$work/key.pem"
+run "pem" "$work/key.pem" 'wait 1800'
+check "skips .pem files" "spell == []"
+
+# --- filetype overrides -------------------------------------------------------
+run "filetypes-off" "$work/doc.md" 'wait 1800' '{"spell":{"filetypes":{"markdown":false}}}'
+check "spell.filetypes can disable a language" "spell == []"
+
+run "filenames" "$work/app.log" 'wait 1800' '{"spell":{"filenames":["app.log"]}}'
+check "spell.filenames can opt a file in" "len(spell) >= 1"
+
+printf 'a smiple asciidoc line\n' >"$work/notes.adoc"
+run "glob" "$work/notes.adoc" 'wait 1800' '{"spell":{"filenames":["*.adoc"]}}'
+check "spell.filenames accepts globs" "len(spell) >= 1"
+
+# The same glob must not drag in other extensionless-language files.
+run "glob-scoped" "$work/app.log" 'wait 1800' '{"spell":{"filenames":["*.adoc"]}}'
+check "globs stay scoped" "spell == []"
+
 # --- correcting a word --------------------------------------------------------
 printf 'a smiple test\n' >"$work/fix.md"
 run "correct" "$work/fix.md" \

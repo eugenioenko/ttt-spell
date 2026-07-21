@@ -7,9 +7,31 @@ Misspelled words get a curly underline and appear in the Diagnostics panel.
 Corrections are available from the right-click menu or from the command
 palette, and words can be added to your personal aspell dictionary.
 
-Only prose is checked — Markdown, HTML, XML, TeX, reStructuredText, Org Mode
-and plain files such as `COMMIT_EDITMSG`. Source files are left alone, and
-within Markdown the aspell filter keeps code spans and URLs out of the results.
+Only prose is checked. Source files are left alone, and within Markdown the
+aspell filter keeps code spans and URLs out of the results.
+
+## What gets checked
+
+Files are matched on the language ttt detects, not on the extension:
+
+| Language | aspell filter |
+|---|---|
+| `markdown` | `markdown` — skips code spans, links and URLs |
+| `HTML` | `html` — skips tags and attributes |
+| `XML` | `sgml` |
+| `TeX` | `tex` — skips macros |
+| `plaintext`, `reStructuredText`, `Org Mode` | default — skips URLs |
+
+Files no language matches are checked only when their name is in a short
+allowlist: `COMMIT_EDITMSG`, `MERGE_MSG`, `TAG_EDITMSG`, `NOTES_EDITMSG`,
+`README`, `CHANGELOG`, `CONTRIBUTING`, `TODO`, `AUTHORS`.
+
+That allowlist is deliberate. Checking every file without a known language
+would drag in `.log`, `.lock`, `.pem` and similar, where the result is hundreds
+of meaningless warnings and a full aspell run on every keystroke.
+
+Both lists are configurable — see `spell.filetypes` and `spell.filenames`
+below.
 
 ## Requirements
 
@@ -79,7 +101,11 @@ live — changes apply without reloading the plugin.
   "spell": {
     "enabled": true,
     "lang": "en_US",
-    "debounce": 500
+    "debounce": 500,
+    "filetypes": {
+      "HTML": false
+    },
+    "filenames": ["COMMIT_EDITMSG", "*.adoc"]
   }
 }
 ```
@@ -89,6 +115,26 @@ live — changes apply without reloading the plugin.
 | `spell.enabled` | `true` | Whether checking is active. Toggling from the command palette writes this. |
 | `spell.lang` | *(unset)* | aspell dictionary code, e.g. `en_US` or `de_DE`. When unset aspell follows your locale. |
 | `spell.debounce` | `500` | Milliseconds of idle time after a change before re-checking. Minimum 50. |
+| `spell.filetypes` | *(unset)* | Per-language overrides, keyed by the language name ttt reports. A string sets the aspell filter mode (`""` for the default filter); `false` turns a language off. Merges with the built-in table rather than replacing it. |
+| `spell.filenames` | *(unset)* | Replaces the built-in allowlist for files with no detected language. Entries are exact base names or globs such as `*.adoc`. |
+
+To find the name to use as a `spell.filetypes` key, open a file of that type
+and read the language shown at the right-hand end of the status bar.
+
+Stop checking HTML, leaving every other language alone:
+
+```json
+{ "spell": { "filetypes": { "HTML": false } } }
+```
+
+Check AsciiDoc files. ttt reports no language for `.adoc`, so this belongs in
+`filenames` as a glob rather than in `filetypes`. Note that setting
+`filenames` *replaces* the built-in list, so repeat any entries you still
+want:
+
+```json
+{ "spell": { "filenames": ["COMMIT_EDITMSG", "README", "*.adoc"] } }
+```
 
 ## How it works
 
