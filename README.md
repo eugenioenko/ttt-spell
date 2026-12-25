@@ -16,11 +16,15 @@ Files are matched on the language ttt detects, not on the extension:
 
 | Language | aspell filter |
 |---|---|
-| `markdown` | `markdown` — skips code spans, links and URLs |
+| `Markdown` | `markdown` — skips code spans, links and URLs |
 | `HTML` | `html` — skips tags and attributes |
 | `XML` | `sgml` |
 | `TeX` | `tex` — skips macros |
 | `plaintext`, `reStructuredText`, `Org Mode` | default — skips URLs |
+
+Language names match in any case, because ttt versions differ (`markdown`
+before 1.7, `Markdown` since). ttt 1.7 and later report no language for `.txt`,
+`.org` and `.htm`, so those are matched on the extension.
 
 Files no language matches are checked only when their name is in a short
 allowlist: `COMMIT_EDITMSG`, `MERGE_MSG`, `TAG_EDITMSG`, `NOTES_EDITMSG`,
@@ -120,7 +124,8 @@ live — changes apply without reloading the plugin.
 | `spell.filenames` | *(unset)* | Replaces the built-in allowlist for files with no detected language. Entries are exact base names or globs such as `*.adoc`. |
 
 To find the name to use as a `spell.filetypes` key, open a file of that type
-and read the language shown at the right-hand end of the status bar.
+and read the language shown at the right-hand end of the status bar. For `.txt`
+use `plaintext`, for `.org` use `Org Mode`, and for `.htm` use `HTML`.
 
 Stop checking HTML, leaving every other language alone:
 
