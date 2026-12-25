@@ -22,19 +22,31 @@ local DEFAULT_DEBOUNCE = 500
 local MAX_MENU_SUGGESTIONS = 3
 local MAX_MESSAGE_SUGGESTIONS = 3
 
--- editor.language() returns the chroma lexer name. Map the prose ones to an
--- aspell filter mode so markup, code spans and URLs are not flagged. Languages
--- absent from this table are code, or not prose, and are skipped. An empty
--- mode means aspell's default filter, which already skips URLs.
+-- Map the prose languages editor.language() reports to an aspell filter mode so
+-- markup, code spans and URLs are not flagged. Keys are lowercase because the
+-- case differs between ttt versions ("markdown" before 1.7, "Markdown" since).
+-- Languages absent from this table are code, or not prose, and are skipped. An
+-- empty mode means aspell's default filter, which already skips URLs.
 local PROSE_MODES = {
   ["plaintext"] = "",
-  ["reStructuredText"] = "",
-  ["Org Mode"] = "",
+  ["restructuredtext"] = "",
+  ["org mode"] = "",
   ["markdown"] = "markdown",
-  ["HTML"] = "html",
-  ["XML"] = "sgml",
-  ["TeX"] = "tex",
+  ["html"] = "html",
+  ["xml"] = "sgml",
+  ["tex"] = "tex",
 }
+
+-- Since 1.7, ttt reports no language for these extensions; earlier versions did.
+local EXTENSION_LANGUAGES = {
+  ["txt"] = "plaintext",
+  ["org"] = "org mode",
+  ["htm"] = "html",
+}
+
+-- ttt 2.0 gives commit messages a language; 1.7 and earlier reported none.
+-- They stay on the file name allowlist so `spell.filenames` still governs them.
+local COMMIT_LANGUAGE = "git commit"
 
 -- Files no lexer matches are identified by name instead. Matching every
 -- lexer-less file would drag in .log, .lock, .pem and friends, where a check
@@ -94,22 +106,31 @@ end
 -- string sets the mode, `false` disables a language -- and `spell.filenames`
 -- replaces the lexer-less allowlist outright.
 local function mode_for(path, language)
+  local name = basename(path)
+  language = language:lower()
+  if language == "" then
+    local ext = name:match("%.([^.]+)$")
+    language = ext and EXTENSION_LANGUAGES[ext:lower()] or ""
+  end
+
   local overrides = settings.get("spell.filetypes")
   if type(overrides) == "table" then
-    local v = overrides[language]
-    if v == false then
-      return nil
-    end
-    if type(v) == "string" then
-      return v
+    for key, v in pairs(overrides) do
+      if type(key) == "string" and key:lower() == language then
+        if v == false then
+          return nil
+        end
+        if type(v) == "string" then
+          return v
+        end
+      end
     end
   end
 
-  if language ~= "" then
+  if language ~= "" and language ~= COMMIT_LANGUAGE then
     return PROSE_MODES[language]
   end
 
-  local name = basename(path)
   local allowed = settings.get("spell.filenames")
   if type(allowed) == "table" then
     for _, n in ipairs(allowed) do

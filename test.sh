@@ -125,6 +125,16 @@ printf 'a smiple commit mesage\n' >"$work/COMMIT_EDITMSG"
 run "commit-msg" "$work/COMMIT_EDITMSG" 'wait 1800'
 check "checks COMMIT_EDITMSG" "len(spell) == 2"
 
+run "commit-msg-off" "$work/COMMIT_EDITMSG" 'wait 1800' '{"spell":{"filenames":["README"]}}'
+check "spell.filenames can drop COMMIT_EDITMSG" "spell == []"
+
+# ttt 1.7 and later report no language for these, so they are matched on the extension.
+for ext in txt org htm; do
+  printf 'a smiple test\n' >"$work/prose.$ext"
+  run "$ext" "$work/prose.$ext" 'wait 1800'
+  check "checks .$ext files" "words == [(0, 2, 8)]"
+done
+
 # A .log has no lexer either, but checking it is pure noise.
 printf 'a smiple log line with teh typo\n' >"$work/app.log"
 run "log" "$work/app.log" 'wait 1800'
@@ -137,6 +147,13 @@ check "skips .pem files" "spell == []"
 # --- filetype overrides -------------------------------------------------------
 run "filetypes-off" "$work/doc.md" 'wait 1800' '{"spell":{"filetypes":{"markdown":false}}}'
 check "spell.filetypes can disable a language" "spell == []"
+
+# Paired with the case above, this covers both spellings on every ttt version.
+run "filetypes-case" "$work/doc.md" 'wait 1800' '{"spell":{"filetypes":{"Markdown":false}}}'
+check "spell.filetypes ignores case" "spell == []"
+
+run "filetypes-txt" "$work/prose.txt" 'wait 1800' '{"spell":{"filetypes":{"plaintext":false}}}'
+check "spell.filetypes can disable .txt" "spell == []"
 
 run "filenames" "$work/app.log" 'wait 1800' '{"spell":{"filenames":["app.log"]}}'
 check "spell.filenames can opt a file in" "len(spell) >= 1"
